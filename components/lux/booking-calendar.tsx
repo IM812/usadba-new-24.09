@@ -412,7 +412,7 @@ export function BookingCalendar() {
 
                 {quote.belowMinimum ? (
                   <p className="mt-4 text-[13px] leading-relaxed text-destructive">
-                    Минимальный срок — {settings.minimum_nights} {nightsWord(settings.minimum_nights)}.
+                    Минимальный срок на эти даты — {quote.minimumNights} {nightsWord(quote.minimumNights)}.
                     Выберите даты подольше или напишите нам.
                   </p>
                 ) : null}

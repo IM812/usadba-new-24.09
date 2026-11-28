@@ -20,6 +20,7 @@ import type { BusyRange } from "@/app/api/availability/route"
 import { todayKey } from "@/lib/date"
 import { spaSurcharge } from "@/lib/site"
 import { applySingleNightSurcharge } from "@/lib/availability"
+import { getTariffNight } from "@/lib/tariff-calendar"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -145,6 +146,9 @@ function getSeasonalNightPrice(
   fallbackBase: number,
   fallbackWeekend: number,
 ): number {
+  const tariff = getTariffNight(d)
+  if (tariff) return tariff.price
+
   const mm = String(d.getMonth() + 1).padStart(2, "0")
   const dd = String(d.getDate()).padStart(2, "0")
   const key = `${mm}-${dd}`

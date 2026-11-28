@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { fetchAvitoRanges, rangesOverlap } from '@/lib/ics'
 import { spaSurcharge } from '@/lib/site'
-import { applySingleNightSurcharge, isWeekendNight, priceForNight, type AvailabilitySettings, type SeasonalPrice } from '@/lib/availability'
+import { applySingleNightSurcharge, isWeekendNight, minimumNightsForDate, priceForNight, type AvailabilitySettings, type SeasonalPrice } from '@/lib/availability'
 
 /** Больше двадцати топок за заезд — явная ошибка ввода, а не заказ. */
 const MAX_SPA_SESSIONS = 20
@@ -15,24 +15,6 @@ function formatDate(iso: string) {
 
 function formatRub(n: number) {
   return n.toLocaleString('ru-RU') + ' ₽'
-}
-
-function seasonWidth(from: string, to: string): number {
-  const [fm, fd] = from.split('-').map(Number)
-  const [tm, td] = to.split('-').map(Number)
-  const fromDay = fm * 31 + fd
-  const toDay = tm * 31 + td
-  return toDay >= fromDay ? toDay - fromDay : (12 * 31 + 31) - fromDay + toDay
-}
-
-function minimumNightsForDate(d: Date, seasons: SeasonalPrice[], fallback: number): number {
-  const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const matching = seasons.filter((s) =>
-    s.date_from <= s.date_to
-      ? key >= s.date_from && key <= s.date_to
-      : key >= s.date_from || key <= s.date_to,
-  )
-  return Math.max(fallback, ...matching.map((s) => s.minimum_nights ?? 1))
 }
 
 type NightInfo = { date: Date; price: number; weekend: boolean }
@@ -211,8 +193,8 @@ export async function POST(req: Request) {
       activeSeasons,
     )
     const minimumNights = Math.max(
-      pricingSettings.minimum_nights,
-      ...nightsList.map((night) => minimumNightsForDate(night.date, activeSeasons, pricingSettings.minimum_nights)),
+      1,
+      ...nightsList.map((night) => minimumNightsForDate(night.date, activeSeasons, pricingSettings)),
     )
     if (nights < minimumNights) {
       return NextResponse.json(
