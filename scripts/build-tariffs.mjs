@@ -5,7 +5,7 @@
  * Запуск после каждого обновления таблицы: `pnpm tariffs:build`.
  * Цены берутся из готовых листов-календарей 2027–2036 (колонки «Цена ночи»,
  * «1 ночь в выходные», «Мин. ночей»), поэтому все правила таблицы —
- * индексация, праздники, ралли, Новый год — переносятся без пересчёта.
+ * индексация, праздники, спецпериоды, Новый год — переносятся без пересчёта.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -103,28 +103,28 @@ for (const r of rows('Спецпериоды').slice(4)) {
   specials.push({ from: key(r[0]), to: key(r[1]), type: String(r[2]).trim(), name: String(r[3]).trim() })
 }
 
-// Правила учёта — лист «Настройки»
-const settings = rows('Настройки')
-const rulesStart = settings.findIndex((r) => r[0] === 'ПРАВИЛА УЧЁТА')
-const indexation = settings.find((r) => r[0] === 'Ежегодная индексация')?.[1]
+// JSON попадает в клиентский бандл: только то, что нужно для расчёта цены,
+// без внутренних правил учёта, индексации, спецпериодов и названий событий.
+// Для витрины — только сезонные цены будни/выходные.
+const publicYearly = Object.fromEntries(
+  Object.entries(yearly).map(([year, byCategory]) => [
+    year,
+    Object.fromEntries(
+      Object.entries(byCategory)
+        .filter(([, p]) => p.weekday && p.weekend)
+        .map(([name, p]) => [name, { weekday: p.weekday, weekend: p.weekend }]),
+    ),
+  ]),
+)
 
 const out = {
-  source: 'data/tariffs.xlsx',
-  indexation: typeof indexation === 'number' ? Math.round(indexation * 100) : num(indexation),
-  categories,
-  yearly,
-  specials,
-  rules: settings
-    .slice(rulesStart + 1)
-    .map((r) => String(r[0] ?? '').trim())
-    .filter(Boolean),
+  yearly: publicYearly,
   calendar: {
     from: days[0].date,
     to: days[days.length - 1].date,
     price: days.map((d) => d.price),
     single: days.map((d) => d.single),
     min: days.map((d) => d.min),
-    kind: days.map((d) => d.kind).join(''),
   },
 }
 
