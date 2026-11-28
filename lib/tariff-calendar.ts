@@ -15,6 +15,7 @@ export type TariffNight = {
   minNights: number
 }
 
+
 const [fromY, fromM, fromD] = data.calendar.from.split('-').map(Number)
 const FROM_UTC = Date.UTC(fromY, fromM - 1, fromD)
 
@@ -30,9 +31,18 @@ export function getTariffNight(d: Date): TariffNight | null {
 
 export const tariffCalendarRange = { from: data.calendar.from, to: data.calendar.to }
 
-export type YearPrices = { weekday: number; weekend: number }
+export type TariffCategory = (typeof data.categories)[number]
+export type YearPrices = {
+  weekday?: number
+  weekend?: number
+  single?: number
+  night?: number
+}
 
+export const tariffCategories: TariffCategory[] = data.categories
 export const tariffYears: string[] = Object.keys(data.yearly).sort()
+export const tariffIndexation: number = data.indexation
+export const tariffSpecials: { from: string; to: string; type: string; name: string }[] = data.specials
 
 export function pricesForYear(year: string): Record<string, YearPrices> {
   return (data.yearly as Record<string, Record<string, YearPrices>>)[year] ?? {}

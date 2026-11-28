@@ -103,22 +103,27 @@ for (const r of rows('Спецпериоды').slice(4)) {
   specials.push({ from: key(r[0]), to: key(r[1]), type: String(r[2]).trim(), name: String(r[3]).trim() })
 }
 
-// JSON попадает в клиентский бандл: только то, что нужно для расчёта цены,
-// без внутренних правил учёта, индексации, спецпериодов и названий событий.
-// Для витрины — только сезонные цены будни/выходные.
+const settings = rows('Настройки')
+const indexation = settings.find((r) => r[0] === 'Ежегодная индексация')?.[1]
+
+// JSON попадает в клиентский бандл: ралли и внутренние правила учёта на сайт не выводим.
+// Цены ночей ралли остаются в calendar.price и учитываются в расчёте.
+const isRally = (s) => /ралли/i.test(s)
+const publicCategories = categories
+  .filter((c) => !isRally(c.name))
+  .map((c) => ({ ...c, months: c.months.replace(/\s*вне ралли/gi, '').replace(/;\s*/g, ', ') }))
 const publicYearly = Object.fromEntries(
   Object.entries(yearly).map(([year, byCategory]) => [
     year,
-    Object.fromEntries(
-      Object.entries(byCategory)
-        .filter(([, p]) => p.weekday && p.weekend)
-        .map(([name, p]) => [name, { weekday: p.weekday, weekend: p.weekend }]),
-    ),
+    Object.fromEntries(Object.entries(byCategory).filter(([name]) => !isRally(name))),
   ]),
 )
 
 const out = {
+  indexation: typeof indexation === 'number' ? Math.round(indexation * 100) : num(indexation),
+  categories: publicCategories,
   yearly: publicYearly,
+  specials: specials.filter((s) => !isRally(s.type) && !isRally(s.name)),
   calendar: {
     from: days[0].date,
     to: days[days.length - 1].date,
