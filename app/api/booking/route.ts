@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { fetchAvitoRanges, rangesOverlap } from '@/lib/ics'
-import { spaSurcharge } from '@/lib/site'
+import { secondFloorPolicy, spaSurcharge } from '@/lib/site'
 import { applySingleNightSurcharge, isWeekendNight, minimumNightsForDate, priceForNight, type AvailabilitySettings, type SeasonalPrice } from '@/lib/availability'
 
 /** Больше двадцати топок за заезд — явная ошибка ввода, а не заказ. */
@@ -90,6 +90,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
     const { arrival, departure, guests, name, phone, comment, spaSessions } = body
+    const wantsSecondFloor = body.secondFloor === true
 
     if (!arrival || !departure || !name || !phone) {
       return NextResponse.json({ ok: false, error: 'missing_fields' }, { status: 400 })
@@ -205,12 +206,16 @@ export async function POST(req: Request) {
     const extraGuests = Math.max(0, guestsCount - baseGuests)
     const extraGuestTotal = extraGuests * extraGuestPrice * nights
     const spaTotal = spaCount * spaSurcharge.price
-    const total = accommodationTotal + extraGuestTotal + spaTotal
+    const secondFloorTotal = wantsSecondFloor ? secondFloorPolicy.price * guestsCount * nights : 0
+    const total = accommodationTotal + extraGuestTotal + spaTotal + secondFloorTotal
 
-    // Баня — допуслуга, отдельного поля в bookings нет, поэтому дописываем её
-    // в комментарий: так заказ виден и в админке, и в выгрузке.
+    // Баня и второй этаж — допуслуги, отдельных полей в bookings нет, поэтому
+    // дописываем их в комментарий: так заказ виден и в админке, и в выгрузке.
     const spaNote = spaCount > 0 ? `Баня и чан: ${spaCount} × ${formatRub(spaSurcharge.price)} = ${formatRub(spaTotal)}` : null
-    const fullComment = [comment?.trim() || null, spaNote].filter(Boolean).join('\n') || null
+    const secondFloorNote = wantsSecondFloor
+      ? `Второй этаж: ${guestsCount} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
+      : null
+    const fullComment = [comment?.trim() || null, secondFloorNote, spaNote].filter(Boolean).join('\n') || null
 
     // --- Save to Supabase ---
     const { data: booking, error: insertError } = await supabase
@@ -243,6 +248,9 @@ export async function POST(req: Request) {
       extraGuests > 0
         ? `   Доп. гостей: ${extraGuests} × ${formatRub(extraGuestPrice)} × ${nights} н. = ${formatRub(extraGuestTotal)}`
         : null,
+      wantsSecondFloor
+        ? `   Второй этаж: ${guestsCount} × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
+        : null,
       spaCount > 0
         ? `   Баня и чан: ${spaCount} × ${formatRub(spaSurcharge.price)} = ${formatRub(spaTotal)}`
         : null,
@@ -255,6 +263,7 @@ export async function POST(req: Request) {
       `📅 Заезд: *${formatDate(arrival)}*`,
       `📅 Выезд: *${formatDate(departure)}*`,
       `👥 Гостей: *${guests}*`,
+      wantsSecondFloor ? '🏠 Второй этаж: *да*' : null,
       spaCount > 0 ? `🔥 Баня и чан: *${spaCount} ${spaCount === 1 ? 'топка' : spaCount < 5 ? 'топки' : 'топок'}*` : null,
       '',
       ...priceLines,

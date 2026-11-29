@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react"
 import { useBooking } from "@/components/lux/booking-provider"
 import { LuxButton } from "@/components/lux/ui"
 import { addDays, startOfToday, toDateKey } from "@/lib/date"
-import { spaSurcharge } from "@/lib/site"
+import { secondFloorPolicy, spaSurcharge } from "@/lib/site"
 import {
   DEFAULT_SETTINGS,
   guestsWord,
@@ -128,6 +128,7 @@ export function BookingCalendar() {
   const [checkOut, setCheckOut] = useState<Date | null>(null)
   const [guests, setGuests] = useState(DEFAULT_SETTINGS.base_guests)
   const [spaSessions, setSpaSessions] = useState(0)
+  const [secondFloor, setSecondFloor] = useState(false)
   const [twoMonths, setTwoMonths] = useState(false)
 
   const { data, isLoading } = useSWR("/api/availability", fetcher, {
@@ -207,12 +208,15 @@ export function BookingCalendar() {
 
   const secondMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
 
+  const secondFloorFee = quote && secondFloor ? secondFloorPolicy.price * guests * quote.nights : 0
+
   const submit = () => {
     openBooking({
       arrival: checkIn ? toDateKey(checkIn) : undefined,
       departure: checkOut ? toDateKey(checkOut) : undefined,
       guests: String(guests),
       spaSessions: String(spaSessions),
+      secondFloor: secondFloor ? "1" : "0",
     })
   }
 
@@ -368,6 +372,37 @@ export function BookingCalendar() {
             </div>
           </div>
 
+          {/* Второй этаж */}
+          <div className="mt-6 border-t border-border pt-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p id="second-floor-label" className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
+                  Второй этаж
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {money(secondFloorPolicy.price)} ₽ с человека в сутки
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={secondFloor}
+                aria-labelledby="second-floor-label"
+                onClick={() => setSecondFloor((value) => !value)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  secondFloor ? "border-accent bg-accent" : "border-border bg-muted"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`inline-block size-5 rounded-full bg-background shadow transition-transform ${
+                    secondFloor ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
           {/* Расчёт */}
           <div className="mt-8 border-t border-border pt-7">
             {quote ? (
@@ -393,6 +428,14 @@ export function BookingCalendar() {
                       <span className="text-foreground/90">{money(quote.cleaningFee)} ₽</span>
                     </div>
                   ) : null}
+                  {secondFloorFee > 0 ? (
+                    <div className="flex justify-between gap-4">
+                      <span>
+                        Второй этаж · {guests} {guestsWord(guests)} × {quote.nights} {nightsWord(quote.nights)}
+                      </span>
+                      <span className="text-foreground/90">{money(secondFloorFee)} ₽</span>
+                    </div>
+                  ) : null}
                   {spaSessions > 0 ? (
                     <div className="flex justify-between gap-4">
                       <span>Баня и чан · {spaSessions} топка{spaSessions === 1 ? "" : spaSessions < 5 ? "и" : "ок"}</span>
@@ -406,7 +449,7 @@ export function BookingCalendar() {
                     Итого
                   </span>
                   <span className="font-display text-3xl font-semibold text-accent min-[390px]:text-4xl">
-                    {money(quote.total + spaSessions * spaSurcharge.price)} ₽
+                    {money(quote.total + spaSessions * spaSurcharge.price + secondFloorFee)} ₽
                   </span>
                 </div>
 
