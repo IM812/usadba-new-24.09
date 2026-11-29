@@ -208,8 +208,8 @@ export function BookingCalendar() {
 
   const secondMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
 
-  const secondFloorLimit = Math.min(secondFloorPolicy.maxGuests, guests)
-  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit)
+  const secondFloorLimit = secondFloorPolicy.maxGuests
+  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit, guests)
   const secondFloorFee = quote ? secondFloorPolicy.price * floorGuests * quote.nights : 0
 
   const submit = () => {
@@ -403,7 +403,11 @@ export function BookingCalendar() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSecondFloorGuests(Math.min(secondFloorLimit, floorGuests + 1))}
+                  onClick={() => {
+                    const next = Math.min(secondFloorLimit, floorGuests + 1)
+                    setSecondFloorGuests(next)
+                    if (next > guests) setGuests(next)
+                  }}
                   disabled={floorGuests >= secondFloorLimit}
                   aria-label="Больше гостей на втором этаже"
                   className="flex size-10 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
