@@ -158,7 +158,8 @@ export const extraGuestPolicy = {
 
 export const secondFloorPolicy = {
   price: 2500,
-  label: 'Второй этаж — 2 500 ₽ с человека в сутки',
+  maxGuests: 3,
+  label: 'Второй этаж — 2 500 ₽ с человека в сутки, до 3 человек',
 } as const
 
 export const waterEquipmentPolicy = 'Лодка и сапы входят в стоимость проживания.'

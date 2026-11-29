@@ -128,7 +128,7 @@ export function BookingCalendar() {
   const [checkOut, setCheckOut] = useState<Date | null>(null)
   const [guests, setGuests] = useState(DEFAULT_SETTINGS.base_guests)
   const [spaSessions, setSpaSessions] = useState(0)
-  const [secondFloor, setSecondFloor] = useState(false)
+  const [secondFloorGuests, setSecondFloorGuests] = useState(0)
   const [twoMonths, setTwoMonths] = useState(false)
 
   const { data, isLoading } = useSWR("/api/availability", fetcher, {
@@ -208,7 +208,9 @@ export function BookingCalendar() {
 
   const secondMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
 
-  const secondFloorFee = quote && secondFloor ? secondFloorPolicy.price * guests * quote.nights : 0
+  const secondFloorLimit = Math.min(secondFloorPolicy.maxGuests, guests)
+  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit)
+  const secondFloorFee = quote ? secondFloorPolicy.price * floorGuests * quote.nights : 0
 
   const submit = () => {
     openBooking({
@@ -216,7 +218,7 @@ export function BookingCalendar() {
       departure: checkOut ? toDateKey(checkOut) : undefined,
       guests: String(guests),
       spaSessions: String(spaSessions),
-      secondFloor: secondFloor ? "1" : "0",
+      secondFloor: String(floorGuests),
     })
   }
 
@@ -376,30 +378,39 @@ export function BookingCalendar() {
           <div className="mt-6 border-t border-border pt-6">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p id="second-floor-label" className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
+                <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
                   Второй этаж
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {money(secondFloorPolicy.price)} ₽ с человека в сутки
+                  {money(secondFloorPolicy.price)} ₽ с человека в сутки, до {secondFloorPolicy.maxGuests} человек
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={secondFloor}
-                aria-labelledby="second-floor-label"
-                onClick={() => setSecondFloor((value) => !value)}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  secondFloor ? "border-accent bg-accent" : "border-border bg-muted"
-                }`}
-              >
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSecondFloorGuests(Math.max(0, floorGuests - 1))}
+                  disabled={floorGuests === 0}
+                  aria-label="Меньше гостей на втором этаже"
+                  className="flex size-10 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                >
+                  <Minus className="size-4" />
+                </button>
                 <span
-                  aria-hidden
-                  className={`inline-block size-5 rounded-full bg-background shadow transition-transform ${
-                    secondFloor ? "translate-x-6" : "translate-x-1"
-                  }`}
-                />
-              </button>
+                  aria-live="polite"
+                  className="min-w-5 text-center font-display text-xl font-semibold text-foreground"
+                >
+                  {floorGuests}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSecondFloorGuests(Math.min(secondFloorLimit, floorGuests + 1))}
+                  disabled={floorGuests >= secondFloorLimit}
+                  aria-label="Больше гостей на втором этаже"
+                  className="flex size-10 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                >
+                  <Plus className="size-4" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -431,7 +442,7 @@ export function BookingCalendar() {
                   {secondFloorFee > 0 ? (
                     <div className="flex justify-between gap-4">
                       <span>
-                        Второй этаж · {guests} {guestsWord(guests)} × {quote.nights} {nightsWord(quote.nights)}
+                        Второй этаж · {floorGuests} {guestsWord(floorGuests)} × {quote.nights} {nightsWord(quote.nights)}
                       </span>
                       <span className="text-foreground/90">{money(secondFloorFee)} ₽</span>
                     </div>

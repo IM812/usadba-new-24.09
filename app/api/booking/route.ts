@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
     const { arrival, departure, guests, name, phone, comment, spaSessions } = body
-    const wantsSecondFloor = body.secondFloor === true
+    const requestedFloorGuests = Math.floor(Number(body.secondFloor) || 0)
 
     if (!arrival || !departure || !name || !phone) {
       return NextResponse.json({ ok: false, error: 'missing_fields' }, { status: 400 })
@@ -206,14 +206,16 @@ export async function POST(req: Request) {
     const extraGuests = Math.max(0, guestsCount - baseGuests)
     const extraGuestTotal = extraGuests * extraGuestPrice * nights
     const spaTotal = spaCount * spaSurcharge.price
-    const secondFloorTotal = wantsSecondFloor ? secondFloorPolicy.price * guestsCount * nights : 0
+    const floorGuests = Math.max(0, Math.min(requestedFloorGuests, secondFloorPolicy.maxGuests, guestsCount))
+    const wantsSecondFloor = floorGuests > 0
+    const secondFloorTotal = secondFloorPolicy.price * floorGuests * nights
     const total = accommodationTotal + extraGuestTotal + spaTotal + secondFloorTotal
 
     // Баня и второй этаж — допуслуги, отдельных полей в bookings нет, поэтому
     // дописываем их в комментарий: так заказ виден и в админке, и в выгрузке.
     const spaNote = spaCount > 0 ? `Баня и чан: ${spaCount} × ${formatRub(spaSurcharge.price)} = ${formatRub(spaTotal)}` : null
     const secondFloorNote = wantsSecondFloor
-      ? `Второй этаж: ${guestsCount} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
+      ? `Второй этаж: ${floorGuests} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
       : null
     const fullComment = [comment?.trim() || null, secondFloorNote, spaNote].filter(Boolean).join('\n') || null
 
@@ -249,7 +251,7 @@ export async function POST(req: Request) {
         ? `   Доп. гостей: ${extraGuests} × ${formatRub(extraGuestPrice)} × ${nights} н. = ${formatRub(extraGuestTotal)}`
         : null,
       wantsSecondFloor
-        ? `   Второй этаж: ${guestsCount} × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
+        ? `   Второй этаж: ${floorGuests} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
         : null,
       spaCount > 0
         ? `   Баня и чан: ${spaCount} × ${formatRub(spaSurcharge.price)} = ${formatRub(spaTotal)}`
@@ -263,7 +265,7 @@ export async function POST(req: Request) {
       `📅 Заезд: *${formatDate(arrival)}*`,
       `📅 Выезд: *${formatDate(departure)}*`,
       `👥 Гостей: *${guests}*`,
-      wantsSecondFloor ? '🏠 Второй этаж: *да*' : null,
+      wantsSecondFloor ? `🏠 Второй этаж: *${floorGuests} чел.*` : null,
       spaCount > 0 ? `🔥 Баня и чан: *${spaCount} ${spaCount === 1 ? 'топка' : spaCount < 5 ? 'топки' : 'топок'}*` : null,
       '',
       ...priceLines,
