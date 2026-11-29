@@ -879,10 +879,10 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 p-4">
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="text-sm font-medium text-foreground">
-                        Второй этаж
+                        Сколько человек на втором этаже
                       </span>
                       <span className="text-xs leading-relaxed text-muted-foreground">
-                        {formatRub(secondFloorPolicy.price)} с человека в сутки, до {secondFloorPolicy.maxGuests} человек
+                        Наверху максимум {secondFloorPolicy.maxGuests} места. Доплата {formatRub(secondFloorPolicy.price)} в сутки только за тех, кто живёт наверху
                       </span>
                     </div>
                     {(() => {

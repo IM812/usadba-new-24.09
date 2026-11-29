@@ -379,10 +379,10 @@ export function BookingCalendar() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
-                  Второй этаж
+                  Человек на втором этаже
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {money(secondFloorPolicy.price)} ₽ с человека в сутки, до {secondFloorPolicy.maxGuests} человек
+                  Максимум {secondFloorPolicy.maxGuests} места. Доплата {money(secondFloorPolicy.price)} ₽ в сутки только за тех, кто наверху
                 </p>
               </div>
               <div className="flex items-center gap-3">
