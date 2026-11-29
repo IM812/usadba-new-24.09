@@ -314,7 +314,7 @@ export function BookingCalendar() {
 
           {/* Гости */}
           <div className="mt-7">
-            <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">Гостей</p>
+            <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">Всего гостей</p>
             <div className="mt-3 flex items-center gap-4">
               <button
                 type="button"
@@ -336,9 +336,14 @@ export function BookingCalendar() {
                 <Plus className="size-4" />
               </button>
               <span className="text-[13px] text-muted-foreground">
-                до {settings.max_guests}
+                до {settings.max_guests}, включая второй этаж
               </span>
             </div>
+            {floorGuests > 0 ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Внизу {guests - floorGuests}, наверху {floorGuests} — всего {guests} из {settings.max_guests}
+              </p>
+            ) : null}
           </div>
 
           {/* Баня и чан */}
@@ -382,10 +387,10 @@ export function BookingCalendar() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
-                  Человек на втором этаже
+                  Из них на втором этаже
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Максимум {secondFloorPolicy.maxGuests} места. Доплата {money(secondFloorPolicy.price)} ₽ в сутки только за тех, кто наверху
+                  Максимум {secondFloorPolicy.maxGuests} места, входят в общее число гостей. Доплата {money(secondFloorPolicy.price)} ₽ в сутки только за тех, кто наверху
                 </p>
               </div>
               <div className="flex items-center gap-3">

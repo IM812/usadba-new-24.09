@@ -786,7 +786,10 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                   {/* Guests */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-sm font-medium text-foreground">
-                      Количество гостей
+                      Всего гостей
+                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                        включая второй этаж
+                      </span>
                     </label>
                     <div className="flex items-center gap-3">
                       <button
@@ -815,8 +818,18 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                         className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted"
                         aria-label="Увеличить"
                       >+</button>
-                      <span className="text-xs text-muted-foreground">макс. {appSettings.max_guests}</span>
+                      <span className="text-xs text-muted-foreground">макс. {appSettings.max_guests} всего</span>
                     </div>
+                    {(() => {
+                      const guestsCount = Math.max(1, Number(form.guests) || 1)
+                      const upstairs = Math.min(form.secondFloor, secondFloorPolicy.maxGuests, guestsCount)
+                      if (upstairs === 0) return null
+                      return (
+                        <p className="text-xs text-muted-foreground">
+                          Внизу {guestsCount - upstairs}, наверху {upstairs} — всего {guestsCount} из {appSettings.max_guests}
+                        </p>
+                      )
+                    })()}
                     {(() => {
                       const guestsCount = Math.max(1, Number(form.guests) || 1)
                       const upstairs = Math.min(form.secondFloor, secondFloorPolicy.maxGuests, guestsCount)
@@ -888,10 +901,10 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 p-4">
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="text-sm font-medium text-foreground">
-                        Сколько человек на втором этаже
+                        Из них на втором этаже
                       </span>
                       <span className="text-xs leading-relaxed text-muted-foreground">
-                        Наверху максимум {secondFloorPolicy.maxGuests} места. Доплата {formatRub(secondFloorPolicy.price)} в сутки только за тех, кто живёт наверху
+                        Наверху максимум {secondFloorPolicy.maxGuests} места, они входят в общее число гостей. Доплата {formatRub(secondFloorPolicy.price)} в сутки только за тех, кто живёт наверху
                       </span>
                     </div>
                     {(() => {
