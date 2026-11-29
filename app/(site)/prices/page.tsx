@@ -8,7 +8,7 @@ import { Container, Section, SectionHeading, Eyebrow, LuxLink, Divider } from "@
 import { TariffTable } from "@/components/lux/tariff-table"
 import { getRates, formatMoney } from "@/lib/rates"
 import { currentTariffYear, pricesForYear } from "@/lib/tariff-calendar"
-import { extraGuestPolicy, includedInStay, spaSurcharge, waterEquipmentPolicy } from "@/lib/site"
+import { extraGuestPolicy, includedInStay, secondFloorPolicy, spaSurcharge, waterEquipmentPolicy } from "@/lib/site"
 
 export const metadata: Metadata = {
   title: "Цены и тарифы",
@@ -61,6 +61,7 @@ export default async function PricesPage() {
 
           <div className="mt-8 flex flex-col gap-3 text-[13px] leading-relaxed text-muted-foreground">
             <p>{extraGuestPolicy.label} (до {settings.max_guests} человек).</p>
+            <p>{secondFloorPolicy.label}.</p>
             {settings.cleaning_fee > 0 ? (
               <p>Уборка после выезда — {formatMoney(settings.cleaning_fee)} ₽ единоразово.</p>
             ) : (
@@ -91,6 +92,7 @@ export default async function PricesPage() {
               <Divider className="mt-10" />
               <div className="mt-6 flex max-w-md flex-col gap-2 text-[15px] leading-relaxed text-muted-foreground">
                 <p>{extraGuestPolicy.label}.</p>
+                <p>{secondFloorPolicy.label}.</p>
                 <p>{spaSurcharge.full}</p>
                 <p>{waterEquipmentPolicy}</p>
               </div>
