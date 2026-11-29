@@ -133,7 +133,7 @@ export async function POST(req: Request) {
     const pricingSettings: AvailabilitySettings = {
       base_price: pricingRow?.base_price ?? 20000,
       weekend_price: pricingRow?.weekend_price ?? 24000,
-      extra_guest_price: pricingRow?.extra_guest_price ?? 1650,
+      extra_guest_price: pricingRow?.extra_guest_price ?? 1800,
       cleaning_fee: 0,
       minimum_nights: pricingRow?.minimum_nights ?? 1,
       base_guests: pricingRow?.base_guests ?? 8,
