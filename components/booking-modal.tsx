@@ -180,6 +180,7 @@ interface PriceBreakdown {
   nights: number
   lines: NightLine[]
   subtotal: number
+  extraGuests: number
   extraGuestFee: number
   cleaningFee: number
   spaFee: number
@@ -232,15 +233,16 @@ function calculatePrice(
   })
 
   const subtotal = nightPrices.reduce((s, p) => s + p, 0)
-  const extraGuests = Math.max(0, guests - (settings.base_guests ?? 8))
+  const floorGuests = Math.max(0, Math.min(secondFloorGuests, secondFloorPolicy.maxGuests, Math.max(1, guests)))
+  // Those upstairs pay the second floor rate instead of the extra guest rate.
+  const extraGuests = Math.max(0, guests - floorGuests - (settings.base_guests ?? 8))
   const extraGuestFee = extraGuests * nights * (settings.extra_guest_price ?? 0)
   const cleaningFee = settings.cleaning_fee ?? 0
   const spaFee = Math.max(0, spaSessions) * spaSurcharge.price
-  const floorGuests = Math.max(0, Math.min(secondFloorGuests, secondFloorPolicy.maxGuests, Math.max(1, guests)))
   const secondFloorFee = secondFloorPolicy.price * floorGuests * nights
   const total = subtotal + extraGuestFee + cleaningFee + spaFee + secondFloorFee
 
-  return { nights, lines, subtotal, extraGuestFee, cleaningFee, spaFee, secondFloorFee, total }
+  return { nights, lines, subtotal, extraGuests, extraGuestFee, cleaningFee, spaFee, secondFloorFee, total }
 }
 
 function formatRub(n: number): string {
@@ -815,11 +817,18 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                       >+</button>
                       <span className="text-xs text-muted-foreground">макс. {appSettings.max_guests}</span>
                     </div>
-                    {Number(form.guests) > appSettings.base_guests && appSettings.extra_guest_price > 0 && (
-                      <p className="text-xs text-amber-600 dark:text-amber-400">
-                        + {appSettings.extra_guest_price.toLocaleString("ru-RU")} ₽/гость/ночь за {Number(form.guests) - appSettings.base_guests} доп. {Number(form.guests) - appSettings.base_guests === 1 ? "гостя" : "гостей"}
-                      </p>
-                    )}
+                    {(() => {
+                      const guestsCount = Math.max(1, Number(form.guests) || 1)
+                      const upstairs = Math.min(form.secondFloor, secondFloorPolicy.maxGuests, guestsCount)
+                      const extra = guestsCount - upstairs - appSettings.base_guests
+                      if (extra <= 0 || appSettings.extra_guest_price <= 0) return null
+                      return (
+                        <p className="text-xs text-amber-600 dark:text-amber-400">
+                          + {appSettings.extra_guest_price.toLocaleString("ru-RU")} ₽/гость/ночь за {extra} доп. {extra === 1 ? "гостя" : "гостей"}
+                          {upstairs > 0 ? ` (без ${upstairs} на втором этаже)` : ""}
+                        </p>
+                      )
+                    })()}
                   </div>
 
                   {/* Баня и чан — допуслуга, предлагаем сразу при брони */}
@@ -942,7 +951,7 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                           ))}
                           {price.extraGuestFee > 0 && (
                             <div className="flex justify-between text-amber-600 dark:text-amber-400">
-                              <span>Доп. гости ({guestsNum - appSettings.base_guests} чел.)</span>
+                              <span>Доп. гости ({price.extraGuests} чел.)</span>
                               <span>{formatRub(price.extraGuestFee)}</span>
                             </div>
                           )}
