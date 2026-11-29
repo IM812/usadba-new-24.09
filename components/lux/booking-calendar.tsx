@@ -195,9 +195,11 @@ export function BookingCalendar() {
   )
 
   const secondFloorLimit = secondFloorPolicy.maxGuests
-  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit, guests)
-  // Those upstairs pay the second floor rate instead of the extra guest rate.
-  const downstairsGuests = guests - floorGuests
+  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit)
+  // `guests` is the first floor only; together with upstairs it can't exceed the house max.
+  const maxDownstairs = settings.max_guests - floorGuests
+  const downstairsGuests = Math.max(1, Math.min(guests, maxDownstairs))
+  const totalGuests = downstairsGuests + floorGuests
 
   const quote = useMemo(
     () => (checkIn && checkOut ? quoteStay(checkIn, checkOut, downstairsGuests, seasons, settings) : null),
@@ -219,7 +221,7 @@ export function BookingCalendar() {
     openBooking({
       arrival: checkIn ? toDateKey(checkIn) : undefined,
       departure: checkOut ? toDateKey(checkOut) : undefined,
-      guests: String(guests),
+      guests: String(totalGuests),
       spaSessions: String(spaSessions),
       secondFloor: String(floorGuests),
     })
@@ -314,34 +316,37 @@ export function BookingCalendar() {
 
           {/* Гости */}
           <div className="mt-7">
-            <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">Всего гостей</p>
+            <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">Гостей</p>
             <div className="mt-3 flex items-center gap-4">
               <button
                 type="button"
-                onClick={() => setGuests((g) => Math.max(1, g - 1))}
+                onClick={() => setGuests(Math.max(1, downstairsGuests - 1))}
+                disabled={downstairsGuests <= 1}
                 aria-label="Меньше гостей"
-                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent"
+                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
               >
                 <Minus className="size-4" />
               </button>
               <span className="min-w-10 text-center font-display text-3xl font-semibold text-foreground">
-                {guests}
+                {downstairsGuests}
               </span>
               <button
                 type="button"
-                onClick={() => setGuests((g) => Math.min(settings.max_guests, g + 1))}
+                onClick={() => setGuests(Math.min(maxDownstairs, downstairsGuests + 1))}
+                disabled={downstairsGuests >= maxDownstairs}
                 aria-label="Больше гостей"
-                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent"
+                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
               >
                 <Plus className="size-4" />
               </button>
               <span className="text-[13px] text-muted-foreground">
-                до {settings.max_guests}, включая второй этаж
+                до {maxDownstairs}
+                {floorGuests > 0 ? ` (+${floorGuests} наверху = ${settings.max_guests})` : ""}
               </span>
             </div>
             {floorGuests > 0 ? (
               <p className="mt-2 text-xs text-muted-foreground">
-                Внизу {guests - floorGuests}, наверху {floorGuests} — всего {guests} из {settings.max_guests}
+                Всего в доме: {totalGuests} из {settings.max_guests}
               </p>
             ) : null}
           </div>
@@ -387,10 +392,10 @@ export function BookingCalendar() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
-                  Из них на втором этаже
+                  Человек на втором этаже
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Максимум {secondFloorPolicy.maxGuests} места, входят в общее число гостей. Доплата {money(secondFloorPolicy.price)} ₽ в сутки только за тех, кто наверху
+                  Максимум {secondFloorPolicy.maxGuests} места. Доплата {money(secondFloorPolicy.price)} ₽ в сутки только за тех, кто наверху
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -414,7 +419,7 @@ export function BookingCalendar() {
                   onClick={() => {
                     const next = Math.min(secondFloorLimit, floorGuests + 1)
                     setSecondFloorGuests(next)
-                    if (next > guests) setGuests(next)
+                    if (downstairsGuests + next > settings.max_guests) setGuests(settings.max_guests - next)
                   }}
                   disabled={floorGuests >= secondFloorLimit}
                   aria-label="Больше гостей на втором этаже"
