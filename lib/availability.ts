@@ -1,4 +1,5 @@
 import { addDays, nightsBetween, toDateKey } from '@/lib/date'
+import { getTariffNight } from '@/lib/tariff-calendar'
 
 export type BusyRange = { start: string; end: string }
 
@@ -26,7 +27,7 @@ export type SeasonalPrice = {
 export const DEFAULT_SETTINGS: AvailabilitySettings = {
   base_price: 20000,
   weekend_price: 24000,
-  extra_guest_price: 1650,
+  extra_guest_price: 1800,
   cleaning_fee: 0,
   minimum_nights: 1,
   base_guests: 8,
@@ -83,6 +84,9 @@ export function priceForNight(
   seasons: readonly SeasonalPrice[],
   settings: AvailabilitySettings,
 ): number {
+  const tariff = getTariffNight(d)
+  if (tariff) return tariff.price
+
   const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
   if (settings.price_mode === 'seasonal' && seasons.length) {
@@ -103,12 +107,15 @@ export function priceForNight(
 }
 
 /**
- * Надбавка за одну ночь в выходные (пт/сб):
- * высокий сезон (1 мая — 30 сентября) +50%, остальное время +20%.
- * Применяется только если в бронировании ровно одна ночь.
+ * Надбавка за одну ночь в выходные (пт/сб), только если в бронировании ровно одна ночь.
+ * В датах календаря тарифов цена одиночной ночи берётся из таблицы
+ * (20/35/50% по сезону, без наценки в спецпериоды).
+ * Вне календаря: 1 мая — 30 сентября +50%, остальное время +20%.
  */
 export function applySingleNightSurcharge(d: Date, price: number, totalNights: number): number {
   if (totalNights !== 1 || !isWeekendNight(d)) return price
+  const tariff = getTariffNight(d)
+  if (tariff) return tariff.singleNightPrice || price
   const month = d.getMonth() + 1
   const rate = month >= 5 && month <= 9 ? 1.5 : 1.2
   return Math.round(price * rate)
@@ -121,6 +128,7 @@ export type Quote = {
   extraGuestFee: number
   cleaningFee: number
   total: number
+  minimumNights: number
   belowMinimum: boolean
 }
 
@@ -135,7 +143,7 @@ export function quoteStay(
   const nights = Math.max(0, nightsBetween(checkIn, checkOut))
 
   let nightsTotal = 0
-  let minimumNights = settings.minimum_nights
+  let minimumNights = 1
   for (let i = 0; i < nights; i++) {
     const night = addDays(checkIn, i)
     nightsTotal += applySingleNightSurcharge(night, priceForNight(night, seasons, settings), nights)
@@ -153,6 +161,7 @@ export function quoteStay(
     extraGuestFee,
     cleaningFee,
     total: nightsTotal + extraGuestFee + cleaningFee,
+    minimumNights,
     belowMinimum: nights > 0 && nights < minimumNights,
   }
 }
@@ -162,6 +171,9 @@ export function minimumNightsForDate(
   seasons: readonly SeasonalPrice[],
   settings: AvailabilitySettings,
 ): number {
+  const tariff = getTariffNight(d)
+  if (tariff) return tariff.minNights
+
   const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   if (settings.price_mode !== 'seasonal') return settings.minimum_nights
   const matching = seasons.filter((s) => {

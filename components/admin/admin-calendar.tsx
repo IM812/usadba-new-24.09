@@ -39,7 +39,7 @@ export function AdminCalendar() {
   const availabilitySettings: AvailabilitySettings = {
     base_price: availRes?.settings?.base_price ?? 20000,
     weekend_price: availRes?.settings?.weekend_price ?? 24000,
-    extra_guest_price: availRes?.settings?.extra_guest_price ?? 1650,
+    extra_guest_price: availRes?.settings?.extra_guest_price ?? 1800,
     cleaning_fee: availRes?.settings?.cleaning_fee ?? 0,
     minimum_nights: availRes?.settings?.minimum_nights ?? 1,
     base_guests: availRes?.settings?.base_guests ?? 8,

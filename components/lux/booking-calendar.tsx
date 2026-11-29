@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react"
 import { useBooking } from "@/components/lux/booking-provider"
 import { LuxButton } from "@/components/lux/ui"
 import { addDays, startOfToday, toDateKey } from "@/lib/date"
-import { spaSurcharge } from "@/lib/site"
+import { secondFloorPolicy, spaSurcharge } from "@/lib/site"
 import {
   DEFAULT_SETTINGS,
   guestsWord,
@@ -128,6 +128,7 @@ export function BookingCalendar() {
   const [checkOut, setCheckOut] = useState<Date | null>(null)
   const [guests, setGuests] = useState(DEFAULT_SETTINGS.base_guests)
   const [spaSessions, setSpaSessions] = useState(0)
+  const [secondFloorGuests, setSecondFloorGuests] = useState(0)
   const [twoMonths, setTwoMonths] = useState(false)
 
   const { data, isLoading } = useSWR("/api/availability", fetcher, {
@@ -207,12 +208,17 @@ export function BookingCalendar() {
 
   const secondMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
 
+  const secondFloorLimit = Math.min(secondFloorPolicy.maxGuests, guests)
+  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit)
+  const secondFloorFee = quote ? secondFloorPolicy.price * floorGuests * quote.nights : 0
+
   const submit = () => {
     openBooking({
       arrival: checkIn ? toDateKey(checkIn) : undefined,
       departure: checkOut ? toDateKey(checkOut) : undefined,
       guests: String(guests),
       spaSessions: String(spaSessions),
+      secondFloor: String(floorGuests),
     })
   }
 
@@ -368,6 +374,46 @@ export function BookingCalendar() {
             </div>
           </div>
 
+          {/* Второй этаж */}
+          <div className="mt-6 border-t border-border pt-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
+                  Человек на втором этаже
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Максимум {secondFloorPolicy.maxGuests} места. Доплата {money(secondFloorPolicy.price)} ₽ в сутки только за тех, кто наверху
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSecondFloorGuests(Math.max(0, floorGuests - 1))}
+                  disabled={floorGuests === 0}
+                  aria-label="Меньше гостей на втором этаже"
+                  className="flex size-10 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                >
+                  <Minus className="size-4" />
+                </button>
+                <span
+                  aria-live="polite"
+                  className="min-w-5 text-center font-display text-xl font-semibold text-foreground"
+                >
+                  {floorGuests}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSecondFloorGuests(Math.min(secondFloorLimit, floorGuests + 1))}
+                  disabled={floorGuests >= secondFloorLimit}
+                  aria-label="Больше гостей на втором этаже"
+                  className="flex size-10 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
+                >
+                  <Plus className="size-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* Расчёт */}
           <div className="mt-8 border-t border-border pt-7">
             {quote ? (
@@ -393,6 +439,14 @@ export function BookingCalendar() {
                       <span className="text-foreground/90">{money(quote.cleaningFee)} ₽</span>
                     </div>
                   ) : null}
+                  {secondFloorFee > 0 ? (
+                    <div className="flex justify-between gap-4">
+                      <span>
+                        Второй этаж · {floorGuests} {guestsWord(floorGuests)} × {quote.nights} {nightsWord(quote.nights)}
+                      </span>
+                      <span className="text-foreground/90">{money(secondFloorFee)} ₽</span>
+                    </div>
+                  ) : null}
                   {spaSessions > 0 ? (
                     <div className="flex justify-between gap-4">
                       <span>Баня и чан · {spaSessions} топка{spaSessions === 1 ? "" : spaSessions < 5 ? "и" : "ок"}</span>
@@ -406,13 +460,13 @@ export function BookingCalendar() {
                     Итого
                   </span>
                   <span className="font-display text-3xl font-semibold text-accent min-[390px]:text-4xl">
-                    {money(quote.total + spaSessions * spaSurcharge.price)} ₽
+                    {money(quote.total + spaSessions * spaSurcharge.price + secondFloorFee)} ₽
                   </span>
                 </div>
 
                 {quote.belowMinimum ? (
                   <p className="mt-4 text-[13px] leading-relaxed text-destructive">
-                    Минимальный срок — {settings.minimum_nights} {nightsWord(settings.minimum_nights)}.
+                    Минимальный срок на эти даты — {quote.minimumNights} {nightsWord(quote.minimumNights)}.
                     Выберите даты подольше или напишите нам.
                   </p>
                 ) : null}

@@ -18,8 +18,9 @@ import {
 } from "lucide-react"
 import type { BusyRange } from "@/app/api/availability/route"
 import { todayKey } from "@/lib/date"
-import { spaSurcharge } from "@/lib/site"
+import { secondFloorPolicy, spaSurcharge } from "@/lib/site"
 import { applySingleNightSurcharge } from "@/lib/availability"
+import { getTariffNight } from "@/lib/tariff-calendar"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -29,6 +30,7 @@ export type BookingPrefill = {
   departure?: string
   guests?: string
   spaSessions?: string
+  secondFloor?: string
 }
 
 type Props = {
@@ -44,6 +46,7 @@ type FormState = {
   guests: string
   /** Сколько топок бани с чаном заказал гость. 0 — не нужна. */
   spaSessions: number
+  secondFloor: number
   name: string
   phone: string
   consent: boolean
@@ -54,6 +57,7 @@ const emptyForm: FormState = {
   departure: "",
   guests: "2",
   spaSessions: 0,
+  secondFloor: 0,
   name: "",
   phone: "",
   consent: false,
@@ -145,6 +149,9 @@ function getSeasonalNightPrice(
   fallbackBase: number,
   fallbackWeekend: number,
 ): number {
+  const tariff = getTariffNight(d)
+  if (tariff) return tariff.price
+
   const mm = String(d.getMonth() + 1).padStart(2, "0")
   const dd = String(d.getDate()).padStart(2, "0")
   const key = `${mm}-${dd}`
@@ -176,6 +183,7 @@ interface PriceBreakdown {
   extraGuestFee: number
   cleaningFee: number
   spaFee: number
+  secondFloorFee: number
   total: number
 }
 
@@ -187,6 +195,7 @@ function calculatePrice(
   seasons: SeasonalPrice[],
   guests = 1,
   spaSessions = 0,
+  secondFloorGuests = 0,
 ): PriceBreakdown | null {
   if (!arrival || !departure || departure <= arrival) return null
   const start = new Date(arrival)
@@ -227,9 +236,11 @@ function calculatePrice(
   const extraGuestFee = extraGuests * nights * (settings.extra_guest_price ?? 0)
   const cleaningFee = settings.cleaning_fee ?? 0
   const spaFee = Math.max(0, spaSessions) * spaSurcharge.price
-  const total = subtotal + extraGuestFee + cleaningFee + spaFee
+  const floorGuests = Math.max(0, Math.min(secondFloorGuests, secondFloorPolicy.maxGuests, Math.max(1, guests)))
+  const secondFloorFee = secondFloorPolicy.price * floorGuests * nights
+  const total = subtotal + extraGuestFee + cleaningFee + spaFee + secondFloorFee
 
-  return { nights, lines, subtotal, extraGuestFee, cleaningFee, spaFee, total }
+  return { nights, lines, subtotal, extraGuestFee, cleaningFee, spaFee, secondFloorFee, total }
 }
 
 function formatRub(n: number): string {
@@ -442,7 +453,7 @@ export function BookingModal({ open, onClose, prefill }: Props) {
   const [appSettings, setAppSettings] = useState<AppSettings>({
     base_price: 20_000,
     weekend_price: 24_000,
-    extra_guest_price: 1650,
+    extra_guest_price: 1800,
     cleaning_fee: 0,
     minimum_nights: 1,
     base_guests: 8,
@@ -502,8 +513,8 @@ export function BookingModal({ open, onClose, prefill }: Props) {
   // Подхватываем даты, выбранные на странице бронирования
   useEffect(() => {
     if (!open || !prefill) return
-    const { arrival, departure, guests, spaSessions } = prefill
-    if (!arrival && !departure && !guests && !spaSessions) return
+    const { arrival, departure, guests, spaSessions, secondFloor } = prefill
+    if (!arrival && !departure && !guests && !spaSessions && !secondFloor) return
 
     setForm((f) => ({
       ...f,
@@ -511,6 +522,9 @@ export function BookingModal({ open, onClose, prefill }: Props) {
       departure: departure ?? f.departure,
       guests: guests ?? f.guests,
       spaSessions: spaSessions ? Math.max(0, Number(spaSessions) || 0) : f.spaSessions,
+      secondFloor: secondFloor
+        ? Math.max(0, Math.min(secondFloorPolicy.maxGuests, Number(secondFloor) || 0))
+        : f.secondFloor,
     }))
     setSelecting(arrival && !departure ? "departure" : "arrival")
 
@@ -861,10 +875,50 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                     )}
                   </div>
 
+                  {/* Второй этаж — доплата с каждого гостя за каждую ночь */}
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 p-4">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="text-sm font-medium text-foreground">
+                        Сколько человек на втором этаже
+                      </span>
+                      <span className="text-xs leading-relaxed text-muted-foreground">
+                        Наверху максимум {secondFloorPolicy.maxGuests} места. Доплата {formatRub(secondFloorPolicy.price)} в сутки только за тех, кто живёт наверху
+                      </span>
+                    </div>
+                    {(() => {
+                      const floorLimit = Math.min(secondFloorPolicy.maxGuests, Math.max(1, Number(form.guests) || 1))
+                      const floorValue = Math.min(form.secondFloor, floorLimit)
+                      return (
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => update("secondFloor", Math.max(0, floorValue - 1))}
+                            disabled={floorValue === 0}
+                            className="flex size-11 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted disabled:opacity-40"
+                            aria-label="Меньше гостей на втором этаже"
+                          >−</button>
+                          <span
+                            className="w-6 text-center text-lg font-semibold text-foreground tabular-nums"
+                            aria-live="polite"
+                          >
+                            {floorValue}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => update("secondFloor", Math.min(floorLimit, floorValue + 1))}
+                            disabled={floorValue >= floorLimit}
+                            className="flex size-11 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted disabled:opacity-40"
+                            aria-label="Больше гостей на втором этаже"
+                          >+</button>
+                        </div>
+                      )
+                    })()}
+                  </div>
+
                   {/* Price breakdown */}
                   {(() => {
                     const guestsNum = Number(form.guests) || 1
-                    const price = calculatePrice(form.arrival, form.departure, appSettings, appSettings.price_mode === 'seasonal' ? seasonalPrices : [], guestsNum, form.spaSessions)
+                    const price = calculatePrice(form.arrival, form.departure, appSettings, appSettings.price_mode === 'seasonal' ? seasonalPrices : [], guestsNum, form.spaSessions, form.secondFloor)
                     if (!price) return null
                     return (
                       <div className="rounded-lg border border-border bg-secondary/50 px-4 py-3 text-sm">
@@ -891,6 +945,12 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                             <div className="flex justify-between">
                               <span>Уборка</span>
                               <span className="text-foreground">{formatRub(price.cleaningFee)}</span>
+                            </div>
+                          )}
+                          {price.secondFloorFee > 0 && (
+                            <div className="flex justify-between">
+                              <span>Второй этаж ({price.secondFloorFee / secondFloorPolicy.price / price.nights} чел. × {price.nights} {price.nights === 1 ? "ночь" : price.nights < 5 ? "ночи" : "ночей"})</span>
+                              <span className="text-foreground">{formatRub(price.secondFloorFee)}</span>
                             </div>
                           )}
                           {price.spaFee > 0 && (
@@ -948,9 +1008,15 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                           </strong>
                         </>
                       )}
+                      {form.secondFloor > 0 && (
+                        <>
+                          {" · "}
+                          <strong>Второй этаж: {Math.min(form.secondFloor, Number(form.guests) || 1)} чел.</strong>
+                        </>
+                      )}
                     </div>
                     {(() => {
-                      const price = calculatePrice(form.arrival, form.departure, appSettings, appSettings.price_mode === 'seasonal' ? seasonalPrices : [], Number(form.guests) || 1, form.spaSessions)
+                      const price = calculatePrice(form.arrival, form.departure, appSettings, appSettings.price_mode === 'seasonal' ? seasonalPrices : [], Number(form.guests) || 1, form.spaSessions, form.secondFloor)
                       if (!price) return null
                       return (
                         <div className="mt-1 border-t border-border/50 pt-1 font-medium text-foreground">
@@ -1013,13 +1079,14 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                   appSettings.price_mode === "seasonal" ? seasonalPrices : [],
                   Number(form.guests) || 1,
                   form.spaSessions,
+                  form.secondFloor,
                 )
                 return (
                   <div className="flex items-center gap-3 pb-3">
                     <div className="flex min-w-0 shrink-0 flex-col">
                       <span className="whitespace-nowrap text-xs text-muted-foreground">
                         {price
-                          ? `${price.nights} ${price.nights === 1 ? "ночь" : price.nights < 5 ? "ночи" : "ночей"}${form.spaSessions > 0 ? ", баня" : ""}`
+                          ? `${price.nights} ${price.nights === 1 ? "ночь" : price.nights < 5 ? "ночи" : "ночей"}${form.spaSessions > 0 ? ", баня" : ""}${form.secondFloor > 0 ? ", 2 этаж" : ""}`
                           : "Выберите даты"}
                       </span>
                       <span className="font-display text-lg font-semibold leading-tight text-foreground">

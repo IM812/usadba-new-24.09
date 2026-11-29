@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { fetchAvitoRanges, rangesOverlap } from '@/lib/ics'
-import { spaSurcharge } from '@/lib/site'
-import { applySingleNightSurcharge, isWeekendNight, priceForNight, type AvailabilitySettings, type SeasonalPrice } from '@/lib/availability'
+import { secondFloorPolicy, spaSurcharge } from '@/lib/site'
+import { applySingleNightSurcharge, isWeekendNight, minimumNightsForDate, priceForNight, type AvailabilitySettings, type SeasonalPrice } from '@/lib/availability'
 
 /** Больше двадцати топок за заезд — явная ошибка ввода, а не заказ. */
 const MAX_SPA_SESSIONS = 20
@@ -15,24 +15,6 @@ function formatDate(iso: string) {
 
 function formatRub(n: number) {
   return n.toLocaleString('ru-RU') + ' ₽'
-}
-
-function seasonWidth(from: string, to: string): number {
-  const [fm, fd] = from.split('-').map(Number)
-  const [tm, td] = to.split('-').map(Number)
-  const fromDay = fm * 31 + fd
-  const toDay = tm * 31 + td
-  return toDay >= fromDay ? toDay - fromDay : (12 * 31 + 31) - fromDay + toDay
-}
-
-function minimumNightsForDate(d: Date, seasons: SeasonalPrice[], fallback: number): number {
-  const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const matching = seasons.filter((s) =>
-    s.date_from <= s.date_to
-      ? key >= s.date_from && key <= s.date_to
-      : key >= s.date_from || key <= s.date_to,
-  )
-  return Math.max(fallback, ...matching.map((s) => s.minimum_nights ?? 1))
 }
 
 type NightInfo = { date: Date; price: number; weekend: boolean }
@@ -108,6 +90,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
     const { arrival, departure, guests, name, phone, comment, spaSessions } = body
+    const requestedFloorGuests = Math.floor(Number(body.secondFloor) || 0)
 
     if (!arrival || !departure || !name || !phone) {
       return NextResponse.json({ ok: false, error: 'missing_fields' }, { status: 400 })
@@ -151,7 +134,7 @@ export async function POST(req: Request) {
     const pricingSettings: AvailabilitySettings = {
       base_price: pricingRow?.base_price ?? 20000,
       weekend_price: pricingRow?.weekend_price ?? 24000,
-      extra_guest_price: pricingRow?.extra_guest_price ?? 1650,
+      extra_guest_price: pricingRow?.extra_guest_price ?? 1800,
       cleaning_fee: 0,
       minimum_nights: pricingRow?.minimum_nights ?? 1,
       base_guests: pricingRow?.base_guests ?? 8,
@@ -211,8 +194,8 @@ export async function POST(req: Request) {
       activeSeasons,
     )
     const minimumNights = Math.max(
-      pricingSettings.minimum_nights,
-      ...nightsList.map((night) => minimumNightsForDate(night.date, activeSeasons, pricingSettings.minimum_nights)),
+      1,
+      ...nightsList.map((night) => minimumNightsForDate(night.date, activeSeasons, pricingSettings)),
     )
     if (nights < minimumNights) {
       return NextResponse.json(
@@ -223,12 +206,18 @@ export async function POST(req: Request) {
     const extraGuests = Math.max(0, guestsCount - baseGuests)
     const extraGuestTotal = extraGuests * extraGuestPrice * nights
     const spaTotal = spaCount * spaSurcharge.price
-    const total = accommodationTotal + extraGuestTotal + spaTotal
+    const floorGuests = Math.max(0, Math.min(requestedFloorGuests, secondFloorPolicy.maxGuests, guestsCount))
+    const wantsSecondFloor = floorGuests > 0
+    const secondFloorTotal = secondFloorPolicy.price * floorGuests * nights
+    const total = accommodationTotal + extraGuestTotal + spaTotal + secondFloorTotal
 
-    // Баня — допуслуга, отдельного поля в bookings нет, поэтому дописываем её
-    // в комментарий: так заказ виден и в админке, и в выгрузке.
+    // Баня и второй этаж — допуслуги, отдельных полей в bookings нет, поэтому
+    // дописываем их в комментарий: так заказ виден и в админке, и в выгрузке.
     const spaNote = spaCount > 0 ? `Баня и чан: ${spaCount} × ${formatRub(spaSurcharge.price)} = ${formatRub(spaTotal)}` : null
-    const fullComment = [comment?.trim() || null, spaNote].filter(Boolean).join('\n') || null
+    const secondFloorNote = wantsSecondFloor
+      ? `Второй этаж: ${floorGuests} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
+      : null
+    const fullComment = [comment?.trim() || null, secondFloorNote, spaNote].filter(Boolean).join('\n') || null
 
     // --- Save to Supabase ---
     const { data: booking, error: insertError } = await supabase
@@ -261,6 +250,9 @@ export async function POST(req: Request) {
       extraGuests > 0
         ? `   Доп. гостей: ${extraGuests} × ${formatRub(extraGuestPrice)} × ${nights} н. = ${formatRub(extraGuestTotal)}`
         : null,
+      wantsSecondFloor
+        ? `   Второй этаж: ${floorGuests} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
+        : null,
       spaCount > 0
         ? `   Баня и чан: ${spaCount} × ${formatRub(spaSurcharge.price)} = ${formatRub(spaTotal)}`
         : null,
@@ -273,6 +265,7 @@ export async function POST(req: Request) {
       `📅 Заезд: *${formatDate(arrival)}*`,
       `📅 Выезд: *${formatDate(departure)}*`,
       `👥 Гостей: *${guests}*`,
+      wantsSecondFloor ? `🏠 Второй этаж: *${floorGuests} чел.*` : null,
       spaCount > 0 ? `🔥 Баня и чан: *${spaCount} ${spaCount === 1 ? 'топка' : spaCount < 5 ? 'топки' : 'топок'}*` : null,
       '',
       ...priceLines,
