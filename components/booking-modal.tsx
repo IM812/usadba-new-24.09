@@ -886,8 +886,9 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                       </span>
                     </div>
                     {(() => {
-                      const floorLimit = Math.min(secondFloorPolicy.maxGuests, Math.max(1, Number(form.guests) || 1))
-                      const floorValue = Math.min(form.secondFloor, floorLimit)
+                      const floorLimit = secondFloorPolicy.maxGuests
+                      const currentGuests = Math.max(1, Number(form.guests) || 1)
+                      const floorValue = Math.min(form.secondFloor, floorLimit, currentGuests)
                       return (
                         <div className="flex shrink-0 items-center gap-2">
                           <button
@@ -905,7 +906,11 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                           </span>
                           <button
                             type="button"
-                            onClick={() => update("secondFloor", Math.min(floorLimit, floorValue + 1))}
+                            onClick={() => {
+                              const next = Math.min(floorLimit, floorValue + 1)
+                              update("secondFloor", next)
+                              if (next > currentGuests) update("guests", String(next))
+                            }}
                             disabled={floorValue >= floorLimit}
                             className="flex size-11 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted disabled:opacity-40"
                             aria-label="Больше гостей на втором этаже"
