@@ -203,10 +203,11 @@ export async function POST(req: Request) {
         { status: 400 },
       )
     }
-    const extraGuests = Math.max(0, guestsCount - baseGuests)
+    const floorGuests = Math.max(0, Math.min(requestedFloorGuests, secondFloorPolicy.maxGuests, guestsCount))
+    // Those upstairs pay the second floor rate instead of the extra guest rate.
+    const extraGuests = Math.max(0, guestsCount - floorGuests - baseGuests)
     const extraGuestTotal = extraGuests * extraGuestPrice * nights
     const spaTotal = spaCount * spaSurcharge.price
-    const floorGuests = Math.max(0, Math.min(requestedFloorGuests, secondFloorPolicy.maxGuests, guestsCount))
     const wantsSecondFloor = floorGuests > 0
     const secondFloorTotal = secondFloorPolicy.price * floorGuests * nights
     const total = accommodationTotal + extraGuestTotal + spaTotal + secondFloorTotal

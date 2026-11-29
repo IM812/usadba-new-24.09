@@ -194,9 +194,14 @@ export function BookingCalendar() {
     [checkIn, checkOut, ranges],
   )
 
+  const secondFloorLimit = secondFloorPolicy.maxGuests
+  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit, guests)
+  // Those upstairs pay the second floor rate instead of the extra guest rate.
+  const downstairsGuests = guests - floorGuests
+
   const quote = useMemo(
-    () => (checkIn && checkOut ? quoteStay(checkIn, checkOut, guests, seasons, settings) : null),
-    [checkIn, checkOut, guests, seasons, settings],
+    () => (checkIn && checkOut ? quoteStay(checkIn, checkOut, downstairsGuests, seasons, settings) : null),
+    [checkIn, checkOut, downstairsGuests, seasons, settings],
   )
 
   const shift = (delta: number) =>
@@ -208,8 +213,6 @@ export function BookingCalendar() {
 
   const secondMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
 
-  const secondFloorLimit = secondFloorPolicy.maxGuests
-  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit, guests)
   const secondFloorFee = quote ? secondFloorPolicy.price * floorGuests * quote.nights : 0
 
   const submit = () => {
