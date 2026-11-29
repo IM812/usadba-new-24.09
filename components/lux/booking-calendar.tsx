@@ -195,9 +195,11 @@ export function BookingCalendar() {
   )
 
   const secondFloorLimit = secondFloorPolicy.maxGuests
-  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit, guests)
-  // Those upstairs pay the second floor rate instead of the extra guest rate.
-  const downstairsGuests = guests - floorGuests
+  const floorGuests = Math.min(secondFloorGuests, secondFloorLimit)
+  // `guests` is the first floor only; together with upstairs it can't exceed the house max.
+  const maxDownstairs = settings.max_guests - floorGuests
+  const downstairsGuests = Math.max(1, Math.min(guests, maxDownstairs))
+  const totalGuests = downstairsGuests + floorGuests
 
   const quote = useMemo(
     () => (checkIn && checkOut ? quoteStay(checkIn, checkOut, downstairsGuests, seasons, settings) : null),
@@ -219,7 +221,7 @@ export function BookingCalendar() {
     openBooking({
       arrival: checkIn ? toDateKey(checkIn) : undefined,
       departure: checkOut ? toDateKey(checkOut) : undefined,
-      guests: String(guests),
+      guests: String(totalGuests),
       spaSessions: String(spaSessions),
       secondFloor: String(floorGuests),
     })
@@ -318,27 +320,35 @@ export function BookingCalendar() {
             <div className="mt-3 flex items-center gap-4">
               <button
                 type="button"
-                onClick={() => setGuests((g) => Math.max(1, g - 1))}
+                onClick={() => setGuests(Math.max(1, downstairsGuests - 1))}
+                disabled={downstairsGuests <= 1}
                 aria-label="Меньше гостей"
-                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent"
+                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
               >
                 <Minus className="size-4" />
               </button>
               <span className="min-w-10 text-center font-display text-3xl font-semibold text-foreground">
-                {guests}
+                {downstairsGuests}
               </span>
               <button
                 type="button"
-                onClick={() => setGuests((g) => Math.min(settings.max_guests, g + 1))}
+                onClick={() => setGuests(Math.min(maxDownstairs, downstairsGuests + 1))}
+                disabled={downstairsGuests >= maxDownstairs}
                 aria-label="Больше гостей"
-                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent"
+                className="flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-accent hover:text-accent disabled:opacity-35"
               >
                 <Plus className="size-4" />
               </button>
               <span className="text-[13px] text-muted-foreground">
-                до {settings.max_guests}
+                до {maxDownstairs}
+                {floorGuests > 0 ? ` (+${floorGuests} наверху = ${settings.max_guests})` : ""}
               </span>
             </div>
+            {floorGuests > 0 ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Всего в доме: {totalGuests} из {settings.max_guests}
+              </p>
+            ) : null}
           </div>
 
           {/* Баня и чан */}
@@ -409,7 +419,7 @@ export function BookingCalendar() {
                   onClick={() => {
                     const next = Math.min(secondFloorLimit, floorGuests + 1)
                     setSecondFloorGuests(next)
-                    if (next > guests) setGuests(next)
+                    if (downstairsGuests + next > settings.max_guests) setGuests(settings.max_guests - next)
                   }}
                   disabled={floorGuests >= secondFloorLimit}
                   aria-label="Больше гостей на втором этаже"

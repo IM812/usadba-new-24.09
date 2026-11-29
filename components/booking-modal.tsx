@@ -552,6 +552,26 @@ export function BookingModal({ open, onClose, prefill }: Props) {
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }))
 
+  // form.guests хранит общее число гостей в доме; верхний счётчик показывает
+  // только первый этаж, поэтому его потолок = максимум дома минус второй этаж.
+  const upstairsOf = (f: FormState) => Math.min(f.secondFloor, secondFloorPolicy.maxGuests)
+  const downstairsOf = (f: FormState) =>
+    Math.min(appSettings.max_guests - upstairsOf(f), Math.max(1, (Number(f.guests) || 1) - upstairsOf(f)))
+
+  const setDownstairs = (n: number) =>
+    setForm((f) => {
+      const up = upstairsOf(f)
+      const down = Math.min(appSettings.max_guests - up, Math.max(1, n))
+      return { ...f, guests: String(down + up) }
+    })
+
+  const setUpstairs = (n: number) =>
+    setForm((f) => {
+      const up = Math.min(secondFloorPolicy.maxGuests, Math.max(0, n))
+      const down = Math.min(appSettings.max_guests - up, downstairsOf(f))
+      return { ...f, secondFloor: up, guests: String(down + up) }
+    })
+
   const handleDayClick = (iso: string) => {
     if (selecting === "arrival") {
       update("arrival", iso)
@@ -788,45 +808,61 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                     <label className="text-sm font-medium text-foreground">
                       Количество гостей
                     </label>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => update("guests", String(Math.max(1, Number(form.guests || 1) - 1)))}
-                        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted"
-                        aria-label="Уменьшить"
-                      >−</button>
-                      <input
-                        type="number"
-                        min={1}
-                        max={appSettings.max_guests}
-                        value={form.guests === "" ? "" : form.guests}
-                        placeholder="2"
-                        onChange={(e) => {
-                          const v = e.target.value
-                          if (v === "") { update("guests", ""); return }
-                          const n = Math.min(appSettings.max_guests, Math.max(1, Number(v) || 1))
-                          update("guests", String(n))
-                        }}
-                        className="w-16 rounded-lg border border-input bg-background py-2 text-center text-lg font-medium text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => update("guests", String(Math.min(appSettings.max_guests, Number(form.guests || 1) + 1)))}
-                        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted"
-                        aria-label="Увеличить"
-                      >+</button>
-                      <span className="text-xs text-muted-foreground">макс. {appSettings.max_guests}</span>
-                    </div>
                     {(() => {
-                      const guestsCount = Math.max(1, Number(form.guests) || 1)
-                      const upstairs = Math.min(form.secondFloor, secondFloorPolicy.maxGuests, guestsCount)
-                      const extra = guestsCount - upstairs - appSettings.base_guests
-                      if (extra <= 0 || appSettings.extra_guest_price <= 0) return null
+                      const upstairs = upstairsOf(form)
+                      const maxDown = appSettings.max_guests - upstairs
+                      const downstairs = downstairsOf(form)
                       return (
-                        <p className="text-xs text-amber-600 dark:text-amber-400">
-                          + {appSettings.extra_guest_price.toLocaleString("ru-RU")} ₽/гость/ночь за {extra} доп. {extra === 1 ? "гостя" : "гостей"}
-                          {upstairs > 0 ? ` (без ${upstairs} на втором этаже)` : ""}
-                        </p>
+                        <>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setDownstairs(downstairs - 1)}
+                              disabled={downstairs <= 1}
+                              className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted disabled:opacity-40"
+                              aria-label="Уменьшить"
+                            >−</button>
+                            <input
+                              type="number"
+                              min={1}
+                              max={maxDown}
+                              value={form.guests === "" ? "" : downstairs}
+                              placeholder="2"
+                              aria-label="Количество гостей"
+                              onChange={(e) => {
+                                const v = e.target.value
+                                if (v === "") { update("guests", ""); return }
+                                setDownstairs(Number(v) || 1)
+                              }}
+                              className="w-16 rounded-lg border border-input bg-background py-2 text-center text-lg font-medium text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setDownstairs(downstairs + 1)}
+                              disabled={downstairs >= maxDown}
+                              className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted disabled:opacity-40"
+                              aria-label="Увеличить"
+                            >+</button>
+                            <span className="text-xs text-muted-foreground">
+                              макс. {maxDown}
+                              {upstairs > 0 ? ` (+${upstairs} наверху = ${appSettings.max_guests})` : ""}
+                            </span>
+                          </div>
+                          {upstairs > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              Всего в доме: {downstairs + upstairs} из {appSettings.max_guests}
+                            </p>
+                          )}
+                          {(() => {
+                            const extra = downstairs - appSettings.base_guests
+                            if (extra <= 0 || appSettings.extra_guest_price <= 0) return null
+                            return (
+                              <p className="text-xs text-amber-600 dark:text-amber-400">
+                                + {appSettings.extra_guest_price.toLocaleString("ru-RU")} ₽/гость/ночь за {extra} доп. {extra === 1 ? "гостя" : "гостей"}
+                              </p>
+                            )
+                          })()}
+                        </>
                       )
                     })()}
                   </div>
@@ -896,13 +932,12 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                     </div>
                     {(() => {
                       const floorLimit = secondFloorPolicy.maxGuests
-                      const currentGuests = Math.max(1, Number(form.guests) || 1)
-                      const floorValue = Math.min(form.secondFloor, floorLimit, currentGuests)
+                      const floorValue = upstairsOf(form)
                       return (
                         <div className="flex shrink-0 items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => update("secondFloor", Math.max(0, floorValue - 1))}
+                            onClick={() => setUpstairs(floorValue - 1)}
                             disabled={floorValue === 0}
                             className="flex size-11 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted disabled:opacity-40"
                             aria-label="Меньше гостей на втором этаже"
@@ -915,11 +950,7 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                           </span>
                           <button
                             type="button"
-                            onClick={() => {
-                              const next = Math.min(floorLimit, floorValue + 1)
-                              update("secondFloor", next)
-                              if (next > currentGuests) update("guests", String(next))
-                            }}
+                            onClick={() => setUpstairs(floorValue + 1)}
                             disabled={floorValue >= floorLimit}
                             className="flex size-11 items-center justify-center rounded-full border border-input bg-background text-lg font-bold transition-colors hover:bg-muted disabled:opacity-40"
                             aria-label="Больше гостей на втором этаже"
