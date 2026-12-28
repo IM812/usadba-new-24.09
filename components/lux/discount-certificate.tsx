@@ -28,7 +28,7 @@ function WaveLine() {
   )
 }
 
-export function DiscountCertificate() {
+export function DiscountCertificate({ accessKey }: { accessKey: string }) {
   const { openBooking } = useBooking()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [surname, setSurname] = useState("")
@@ -43,7 +43,15 @@ export function DiscountCertificate() {
       document.getElementById("certificate-phone")?.focus()
       return
     }
-    setGuest({ surname: surname.trim(), phone: phone.trim() })
+    const issued = { surname: surname.trim(), phone: phone.trim() }
+    setGuest(issued)
+    // Сертификат показываем сразу: уведомление владельцу не должно задерживать гостя.
+    fetch("/api/certificate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: accessKey, ...issued }),
+      keepalive: true,
+    }).catch(() => {})
     titleRef.current?.focus({ preventScroll: true })
     window.scrollTo({ top: 0 })
   }
