@@ -70,7 +70,7 @@ export function DiscountCertificate({ accessKey }: { accessKey: string }) {
             sizes="(max-width: 480px) 90vw, 400px"
             className={cn(
               "object-cover object-[42%_50%] transition-[filter,scale] duration-[1800ms] ease-out motion-reduce:transition-none",
-              guest ? "scale-125 brightness-125" : "scale-110 brightness-[0.4] saturate-[0.35]",
+              guest ? "scale-125 brightness-125" : "scale-110 brightness-[0.75] saturate-[0.85]",
             )}
           />
         </div>
