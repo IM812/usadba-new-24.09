@@ -31,6 +31,10 @@ export type BookingPrefill = {
   guests?: string
   spaSessions?: string
   secondFloor?: string
+  name?: string
+  phone?: string
+  /** Номер сертификата на скидку — уходит вместе с заявкой. */
+  certificate?: string
 }
 
 type Props = {
@@ -515,8 +519,8 @@ export function BookingModal({ open, onClose, prefill }: Props) {
   // Подхватываем даты, выбранные на странице бронирования
   useEffect(() => {
     if (!open || !prefill) return
-    const { arrival, departure, guests, spaSessions, secondFloor } = prefill
-    if (!arrival && !departure && !guests && !spaSessions && !secondFloor) return
+    const { arrival, departure, guests, spaSessions, secondFloor, name, phone } = prefill
+    if (!arrival && !departure && !guests && !spaSessions && !secondFloor && !name && !phone) return
 
     setForm((f) => ({
       ...f,
@@ -527,6 +531,8 @@ export function BookingModal({ open, onClose, prefill }: Props) {
       secondFloor: secondFloor
         ? Math.max(0, Math.min(secondFloorPolicy.maxGuests, Number(secondFloor) || 0))
         : f.secondFloor,
+      name: name ?? f.name,
+      phone: phone ?? f.phone,
     }))
     setSelecting(arrival && !departure ? "departure" : "arrival")
 
@@ -618,7 +624,7 @@ export function BookingModal({ open, onClose, prefill }: Props) {
       const res = await fetch("/api/booking", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, certificate: prefill?.certificate }),
       })
       if (res.status === 503) {
         setError(
@@ -1116,6 +1122,11 @@ export function BookingModal({ open, onClose, prefill }: Props) {
 
             {/* Закреплённая панель: итог и действие всегда под большим пальцем */}
             <div className="shrink-0 border-t border-border bg-card px-4 pb-safe pt-3 sm:px-6">
+              {prefill?.certificate ? (
+                <p className="pb-3 text-sm leading-snug text-accent">
+                  Сертификат № {prefill.certificate}. Цена указана без скидки, учтём её при подтверждении.
+                </p>
+              ) : null}
               {(() => {
                 const price = calculatePrice(
                   form.arrival,
