@@ -21,6 +21,7 @@ import { todayKey } from "@/lib/date"
 import { secondFloorPolicy, spaSurcharge } from "@/lib/site"
 import { applySingleNightSurcharge } from "@/lib/availability"
 import { getTariffNight } from "@/lib/tariff-calendar"
+import { certificate, certificateDiscount } from "@/lib/certificate"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1014,9 +1015,17 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                             </div>
                           )}
                         </div>
+                        {prefill?.certificate ? (
+                          <div className="flex justify-between">
+                            <span>Скидка по сертификату −{certificate.percent}%</span>
+                            <span className="text-foreground">−{formatRub(certificateDiscount(price.total))}</span>
+                          </div>
+                        ) : null}
                         <div className="mt-2 flex justify-between border-t border-border pt-2 font-semibold text-foreground">
                           <span>Итого за {price.nights} {price.nights === 1 ? "ночь" : price.nights < 5 ? "ночи" : "ночей"}</span>
-                          <span className="text-primary">{formatRub(price.total)}</span>
+                          <span className="text-primary">
+                            {formatRub(price.total - (prefill?.certificate ? certificateDiscount(price.total) : 0))}
+                          </span>
                         </div>
                       </div>
                     )
@@ -1071,9 +1080,13 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                       if (!price) return null
                       return (
                         <div className="mt-1 border-t border-border/50 pt-1 font-medium text-foreground">
-                          Итого: <span className="text-primary">{formatRub(price.total)}</span>
+                          Итого:{" "}
+                          <span className="text-primary">
+                            {formatRub(price.total - (prefill?.certificate ? certificateDiscount(price.total) : 0))}
+                          </span>
                           <span className="ml-1 font-normal text-muted-foreground">
-                            ({price.nights} {price.nights === 1 ? "ночь" : price.nights < 5 ? "ночи" : "ночей"})
+                            ({price.nights} {price.nights === 1 ? "ночь" : price.nights < 5 ? "ночи" : "ночей"}
+                            {prefill?.certificate ? `, скидка −${certificate.percent}%` : ""})
                           </span>
                         </div>
                       )
@@ -1124,7 +1137,7 @@ export function BookingModal({ open, onClose, prefill }: Props) {
             <div className="shrink-0 border-t border-border bg-card px-4 pb-safe pt-3 sm:px-6">
               {prefill?.certificate ? (
                 <p className="pb-3 text-sm leading-snug text-accent">
-                  Сертификат № {prefill.certificate}. Цена указана без скидки, учтём её при подтверждении.
+                  Сертификат № {prefill.certificate}: скидка {certificate.percent}% уже учтена в цене.
                 </p>
               ) : null}
               {(() => {
@@ -1146,7 +1159,9 @@ export function BookingModal({ open, onClose, prefill }: Props) {
                           : "Выберите даты"}
                       </span>
                       <span className="font-display text-lg font-semibold leading-tight text-foreground">
-                        {price ? formatRub(price.total) : "—"}
+                        {price
+                          ? formatRub(price.total - (prefill?.certificate ? certificateDiscount(price.total) : 0))
+                          : "—"}
                       </span>
                     </div>
                     {step === 1 ? (

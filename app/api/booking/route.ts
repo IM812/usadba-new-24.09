@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { fetchAvitoRanges, rangesOverlap } from '@/lib/ics'
 import { secondFloorPolicy, spaSurcharge } from '@/lib/site'
-import { isCertificateNumber } from '@/lib/certificate'
+import { certificate, certificateDiscount, isCertificateNumber } from '@/lib/certificate'
 import { applySingleNightSurcharge, isWeekendNight, minimumNightsForDate, priceForNight, type AvailabilitySettings, type SeasonalPrice } from '@/lib/availability'
 
 /** Больше двадцати топок за заезд — явная ошибка ввода, а не заказ. */
@@ -211,7 +211,10 @@ export async function POST(req: Request) {
     const spaTotal = spaCount * spaSurcharge.price
     const wantsSecondFloor = floorGuests > 0
     const secondFloorTotal = secondFloorPolicy.price * floorGuests * nights
-    const total = accommodationTotal + extraGuestTotal + spaTotal + secondFloorTotal
+    const totalBeforeDiscount = accommodationTotal + extraGuestTotal + spaTotal + secondFloorTotal
+    const hasCertificate = isCertificateNumber(body.certificate)
+    const discountTotal = hasCertificate ? certificateDiscount(totalBeforeDiscount) : 0
+    const total = totalBeforeDiscount - discountTotal
 
     // Баня и второй этаж — допуслуги, отдельных полей в bookings нет, поэтому
     // дописываем их в комментарий: так заказ виден и в админке, и в выгрузке.
@@ -219,8 +222,8 @@ export async function POST(req: Request) {
     const secondFloorNote = wantsSecondFloor
       ? `Второй этаж: ${floorGuests} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
       : null
-    const certificateNote = isCertificateNumber(body.certificate)
-      ? `Сертификат на скидку № ${body.certificate} (итог указан без скидки)`
+    const certificateNote = hasCertificate
+      ? `Сертификат на скидку № ${body.certificate}: −${certificate.percent}% (−${formatRub(discountTotal)}), без скидки ${formatRub(totalBeforeDiscount)}`
       : null
     const fullComment = [certificateNote, comment?.trim() || null, secondFloorNote, spaNote].filter(Boolean).join('\n') || null
 
@@ -261,6 +264,7 @@ export async function POST(req: Request) {
       spaCount > 0
         ? `   Баня и чан: ${spaCount} × ${formatRub(spaSurcharge.price)} = ${formatRub(spaTotal)}`
         : null,
+      hasCertificate ? `   Скидка по сертификату −${certificate.percent}%: −${formatRub(discountTotal)}` : null,
       `   Итого за ${nights} ${nightsWord(nights)}: *${formatRub(total)}*`,
     ].filter(Boolean)
 
