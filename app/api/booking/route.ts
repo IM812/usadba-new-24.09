@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { fetchAvitoRanges, rangesOverlap } from '@/lib/ics'
 import { secondFloorPolicy, spaSurcharge } from '@/lib/site'
+import { isCertificateNumber } from '@/lib/certificate'
 import { applySingleNightSurcharge, isWeekendNight, minimumNightsForDate, priceForNight, type AvailabilitySettings, type SeasonalPrice } from '@/lib/availability'
 
 /** Больше двадцати топок за заезд — явная ошибка ввода, а не заказ. */
@@ -218,7 +219,10 @@ export async function POST(req: Request) {
     const secondFloorNote = wantsSecondFloor
       ? `Второй этаж: ${floorGuests} чел. × ${formatRub(secondFloorPolicy.price)} × ${nights} н. = ${formatRub(secondFloorTotal)}`
       : null
-    const fullComment = [comment?.trim() || null, secondFloorNote, spaNote].filter(Boolean).join('\n') || null
+    const certificateNote = isCertificateNumber(body.certificate)
+      ? `Сертификат на скидку № ${body.certificate} (итог указан без скидки)`
+      : null
+    const fullComment = [certificateNote, comment?.trim() || null, secondFloorNote, spaNote].filter(Boolean).join('\n') || null
 
     // --- Save to Supabase ---
     const { data: booking, error: insertError } = await supabase
@@ -273,6 +277,7 @@ export async function POST(req: Request) {
       '',
       `👤 Имя: *${name.trim()}*`,
       `📞 Телефон: *${phone.trim()}*`,
+      certificateNote ? `🎁 *${certificateNote}*` : null,
       comment ? `💬 Комментарий: ${comment.trim()}` : null,
     ]
       .filter(Boolean)
