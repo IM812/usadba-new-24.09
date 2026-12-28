@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
-import { CERTIFICATE_KEY, certificate, certificateNumber, phoneDigits } from '@/lib/certificate'
+import { certificate, certificateNumber, phoneDigits } from '@/lib/certificate'
+import { CERTIFICATE_KEY } from '@/lib/certificate-access'
 
 const REPEAT_WINDOW_MS = 10 * 60_000
 const IP_WINDOW_MS = 10 * 60_000

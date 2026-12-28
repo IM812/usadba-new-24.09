@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { DiscountCertificate } from "@/components/lux/discount-certificate"
 import { BookingProvider } from "@/components/lux/booking-provider"
-import { CERTIFICATE_KEY } from "@/lib/certificate"
+import { CERTIFICATE_KEY } from "@/lib/certificate-access"
 import { contacts } from "@/lib/site"
 
 export const metadata: Metadata = {
