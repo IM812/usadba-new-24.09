@@ -90,7 +90,13 @@ export function DiscountCertificate() {
               <dl className="mt-5 flex items-end justify-between gap-4">
                 <div>
                   <dt className="text-sm text-background/75">Ваша скидка</dt>
-                  <dd className="font-display text-xl font-bold leading-tight">
+                  <dd
+                    className={
+                      certificate.amount
+                        ? "font-display text-4xl font-extrabold leading-none tracking-[-0.03em]"
+                        : "font-display text-xl font-bold leading-tight"
+                    }
+                  >
                     {certificate.amount ?? "Индивидуальная"}
                   </dd>
                 </div>

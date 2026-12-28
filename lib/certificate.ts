@@ -4,7 +4,7 @@ export const CERTIFICATE_KEY = 'm7k4x2'
 export const certificate = {
   title: 'Сертификат на скидку',
   /** Размер скидки, например «10%». Пока null, на сертификате написано «Индивидуальная скидка». */
-  amount: null as string | null,
+  amount: '15%' as string | null,
 } as const
 
 export const phoneDigits = (phone: string) => phone.replace(/\D/g, '')
