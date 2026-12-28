@@ -1,11 +1,13 @@
-/** Секретная часть адреса из QR-кода. После рассылки не менять: старые QR перестанут открываться. */
-export const CERTIFICATE_KEY = 'm7k4x2'
+const DISCOUNT_PERCENT = 15
 
 export const certificate = {
   title: 'Сертификат на скидку',
-  /** Размер скидки, например «10%». Пока null, на сертификате написано «Индивидуальная скидка». */
-  amount: '15%' as string | null,
+  percent: DISCOUNT_PERCENT,
+  amount: `${DISCOUNT_PERCENT}%` as string | null,
 } as const
+
+/** Сумма скидки по сертификату от итога заявки, в рублях. */
+export const certificateDiscount = (total: number) => Math.round((total * certificate.percent) / 100)
 
 export const phoneDigits = (phone: string) => phone.replace(/\D/g, '')
 

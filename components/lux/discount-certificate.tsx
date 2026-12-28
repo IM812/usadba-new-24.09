@@ -28,7 +28,7 @@ function WaveLine() {
   )
 }
 
-export function DiscountCertificate() {
+export function DiscountCertificate({ accessKey }: { accessKey: string }) {
   const { openBooking } = useBooking()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [surname, setSurname] = useState("")
@@ -43,7 +43,15 @@ export function DiscountCertificate() {
       document.getElementById("certificate-phone")?.focus()
       return
     }
-    setGuest({ surname: surname.trim(), phone: phone.trim() })
+    const issued = { surname: surname.trim(), phone: phone.trim() }
+    setGuest(issued)
+    // Сертификат показываем сразу: уведомление владельцу не должно задерживать гостя.
+    fetch("/api/certificate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: accessKey, ...issued }),
+      keepalive: true,
+    }).catch(() => {})
     titleRef.current?.focus({ preventScroll: true })
     window.scrollTo({ top: 0 })
   }
@@ -62,7 +70,7 @@ export function DiscountCertificate() {
             sizes="(max-width: 480px) 90vw, 400px"
             className={cn(
               "object-cover object-[42%_50%] transition-[filter,scale] duration-[1800ms] ease-out motion-reduce:transition-none",
-              guest ? "scale-125 brightness-125" : "scale-110 brightness-[0.4] saturate-[0.35]",
+              guest ? "scale-125 brightness-125" : "scale-110 brightness-[0.75] saturate-[0.85]",
             )}
           />
         </div>

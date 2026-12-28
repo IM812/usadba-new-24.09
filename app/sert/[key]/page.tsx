@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { DiscountCertificate } from "@/components/lux/discount-certificate"
 import { BookingProvider } from "@/components/lux/booking-provider"
-import { CERTIFICATE_KEY } from "@/lib/certificate"
+import { CERTIFICATE_KEY } from "@/lib/certificate-access"
 import { contacts } from "@/lib/site"
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ ke
   return (
     <BookingProvider>
       <main className="flex min-h-svh flex-col items-center gap-6 px-4 pb-48 pt-6 sm:pt-10">
-        <DiscountCertificate />
+        <DiscountCertificate accessKey={key} />
         <p className="text-center text-sm leading-relaxed text-muted-foreground">
           Есть вопросы? Позвоните нам:{" "}
           <a
